@@ -1,0 +1,37 @@
+stats = {
+  shark:{
+    minElv:0,
+    maxElv:.05,
+    attackDmg:1,
+    attackRadius:60,
+    health:400,
+    attackSpeed:1.4,
+    walkSpeed:.8
+  },
+  crab:{
+    minElv:0,
+    maxElv:16,
+    attackDmg:0.1,
+    attackRadius:30,
+    health:50,
+    attackSpeed:.4,
+    walkSpeed:.2
+  },
+  boar:{
+    minElv:16,
+    maxElv:80,
+    attackDmg:0.5,
+    attackRadius:40,
+    health:100,
+    attackSpeed:.5,
+    walkSpeed:.2
+  },
+  player:{
+    attackDmg:16,
+    attackRange:8,
+    speed:1
+  },
+  sun:{
+    speed:0.0004
+  }
+};

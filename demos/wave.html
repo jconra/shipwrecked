@@ -1,0 +1,83 @@
+<html>
+<head>
+<style>
+#controls {position:fixed; height:200px; width:100%; bottom:0;}
+</style>
+</head>
+<body style="margin: 0px;overflow: hidden;">
+<canvas id="controls"></canvas>
+<script src="/js/three.min.js"></script>
+<script src="/js/OrbitControls.js"></script>
+
+<script>
+
+var camera, controls, scene, renderer;
+var texture;
+var terrainMaterial, terrainMesh, terrainHeight, skyMaterial;
+var uniforms;
+var count = 0;
+var landGeometry;
+var clock = new THREE.Clock();
+initScene();
+
+function initScene() {
+
+  camera = new THREE.PerspectiveCamera( 60, window.innerWidth / (window.innerHeight), .1, 10000 );
+  camera.position.z = 200;
+
+  scene = new THREE.Scene();
+  scene.add( new THREE.AmbientLight( 0xffffff ));  
+  
+  renderer = new THREE.WebGLRenderer();
+  renderer.setSize( window.innerWidth, window.innerHeight );
+
+  document.body.appendChild( renderer.domElement );
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+
+  var underTexture = new THREE.ImageUtils.loadTexture('/textures/water2.jpg');
+  underTexture.wrapS = underTexture.wrapT = THREE.RepeatWrapping;
+  var underMaterial = new THREE.MeshLambertMaterial( { map: underTexture} );
+  size = 100;
+  underGeometry = new THREE.PlaneGeometry( 200, 200 );
+  var under = new THREE.Mesh( underGeometry, underMaterial ); 
+  under.rotation.x = -Math.PI*2/5;
+  under.position.y -= 10;
+  scene.add( under );
+
+  var waterTexture = new THREE.ImageUtils.loadTexture('/textures/water.jpg');
+  waterTexture.wrapS = waterTexture.wrapT = THREE.RepeatWrapping;
+  waterTexture.repeat.set( 4, 4 );
+  var waterMaterial = new THREE.MeshLambertMaterial( { map: waterTexture, transparent: true, opacity: 0.8} );
+  size = 100;
+  waterGeometry = new THREE.PlaneGeometry( 200, 200, size, size );
+  var plane = new THREE.Mesh( waterGeometry, waterMaterial );
+  plane.rotation.x = -Math.PI*2/5;
+  scene.add( plane );
+  animate();
+  
+}
+
+function animate() {
+  count += .05;
+  var a = 100;
+  var b = 1;
+  for (var i=0; i<= size; i++) {
+    for (var j=0; j<= size; j++) {
+      var r = Math.pow((100)-i,2)+Math.pow((100)-j,2);
+      waterGeometry.vertices[i*(size+1)+j].z = (2*Math.cos(Math.sqrt((Math.pow(50-i,2)+Math.pow(50-j,2))*1)+count));
+    
+    
+    
+    }
+  }
+  waterGeometry.verticesNeedUpdate = true;
+  
+  var delta = clock.getDelta();
+  controls.update( delta );
+  requestAnimationFrame( animate );
+  renderer.render( scene, camera );
+}
+</script>
+</body>
+</html>

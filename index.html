@@ -1,0 +1,186 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Shipwrecked</title>
+<link rel="stylesheet" type="text/css" href="/css/style.css"/>
+<script src="/js/three.min.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/animate.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/volumetricFire.js"></script>
+<script>
+
+//This is the section of global variables
+var count = 0; 
+var msg = {text:"",expire:0};
+var size = 128;
+var seed = window.location.href.split("=")[1];
+if (seed === undefined) seed = rn(1,1000);
+var speed = moveForward = moveBackward = moveLeft = moveRight = false;
+var waterGeometry;
+var heightmap, wavemap;
+var ambient, skydome, sun, scene, camera, width, height, clock;
+var renderer, projector, mesh, action = {}, mixer, objects = [], collectables = []; 
+var player = {walking:false, health:100, hunger:30, thirst:30, hungerTick:(new Date()).getTime(), bleed:0, sleeping:false};
+var loader = new THREE.JSONLoader();
+var mouse = new THREE.Vector2();
+var raycaster = new THREE.Raycaster();
+var mouseDown = false; 
+var stoneTexture;
+var stone, pineTree, palmTree, shark, ship, sticks, axe, leanto, twighut, crab, bow, boar, grass, bush, cottage, campfire, boat, starfish, shell, flowers = [];
+var models = ["shark","ship","player","stone","pineTree","palmTree","coconuts","grass","flowers","bushes","sticks","starfish","shells","crabs","boars"];
+var backpack = {stones:0,sticks:0,rope:0,boards:0,food:0,leather:0,leanto:false,axe:false,spear:false,twighut:false,campfire:false,clothes:false,boat:false,bow:false,cottage:false};
+var touch = {x:-1,y:-1,down:-1};
+var buttonAry = [false,false,false,false,false,false,false,false,false,false];
+var placeObject;
+var textures = ["darkSand.jpg","figure.png","grass.jpg","leanto.png","palm.jpg","pineAlpha.png","rock.jpg","sand.jpg","ship.png","sky.jpg","twighut.jpg","water.jpg","water2.jpg"];
+var temperature = 20;
+var paused = false, useShadows = true;
+var ai = [], assets = models.concat(textures);
+var solids = [], lastloaded;
+
+//init is the first function to run
+function init() {
+  for (var i=0; i<200; i++) {
+      loadvar.rain.push({x:lcw*Math.random(),y:lch*Math.random()/2});
+  }
+  animateLoadScreen();
+
+  //Preload all the textures so that they are ready to go when called upon
+  var images = []
+  for (var i=0, len=textures.length; i<len; i++) {
+    images[i] = new Image();
+    images[i].src = "/textures/"+textures[i];
+    images[i].onload = function() {var src = this.src.split('/'); loaded(src[src.length-1]);}
+  }
+
+  setupScene();
+  updateScore();
+  updatePanel();
+}
+
+//This function gets called whenever a resource loads. It tracks the progress
+//Of the loading bar and swaps the Loadbutto for the Play Button
+function loaded(item) {
+  lastloaded = item;
+  var index = assets.indexOf(item);
+  if (index > -1) assets.splice(index,1);
+  else {console.log("Error Loading item: "+item); return;}
+  if (assets.length == 12) positionObjects();
+  else if (assets.length < 1)
+    document.getElementById("loadButton").src = "/images/playButton.jpg";
+  drawLoadingBar();
+}
+
+//When the game is ready to play this function hides all the loading elements and displays the game
+//The most important part is that it calls the animate() function which kicks off the game and renders
+//it for the first time.
+function play() {
+  document.getElementById("score").style["display"] = "block";
+  document.getElementById("panel").style["display"] = "block";
+  var loadElements = document.getElementsByClassName("load");
+  for (var i=0, len= loadElements.length; i<len; i++)
+    loadElements[i].style["display"] = "none";
+  if (document.getElementById("lowGraphics").className == "button load on" && useShadows)
+  toggleShadows();
+  //Display Buttons that need to get turend on
+  var playElements = document.getElementsByClassName("play");
+  for (var i=0, len= playElements.length; i<len; i++)
+    playElements[i].style["display"] = "block";
+  animate();
+  msg = {text:"Left click on items to collect them.",expire:(new Date()).getTime()+6000,size:50};
+}
+
+//This gets called when you run out of health. It pauses the game, causes the player to fall over, and
+//displayes a fail message. Then it causes the game to restart after 4 seconds.
+function death() {
+  paused = true;
+  msg = {text:"You Died! Game Over!",expire:(new Date()).getTime()+6000,size:50}; 
+  player.mesh.rotateX(Math.PI/2);
+  setTimeout(function() {location.reload();}, 4000);
+}
+
+function win() {
+  paused = true;
+  document.getElementById("credits").style["display"] = "block";
+}
+
+//Some helper functions to open and close the Help Menu Div
+function openDiv(id) {document.getElementById(id).style["display"] = "block"; if (count > 0)togglePause();}
+function closeDiv(id) {document.getElementById(id).style["display"] = "none"; if (count > 0)togglePause();}
+
+</script>
+</head>
+<body onload="init()">
+<canvas id="score"></canvas>
+<canvas id="panel"></canvas>
+<div class="sbutton play" onclick="togglePause()" id="pauseButton">Pause</div>
+<div class="sbutton play" onclick="openDiv('help')" id="helpButton">Help</div>
+<script src="js/panel.js"></script>
+<canvas id="loadMenu" class="load"></canvas>
+<script src="js/loadMenu.js"></script>
+<img id="loadButton" class="load" src="/images/loadButton.jpg" onload="centerButton()" onclick="play()" />
+<div class="button load off" onclick="toggleLoadButton()" id="lowGraphics">Low Graphics</div>
+<div class="button load" onclick="openDiv('help')" id="loadhelp">Help</div>
+<div id="help">
+  <input type="button" onclick="closeDiv('help')" value="Close"></input>
+  <h2>Shipwrecked Help</h2>
+  <p>When the game starts, you control a character that has been stranded on an island. You must find a way to survive and escape the island. Unfortunatly, you are hungry, and so are the other animals on the island. You need to gather the resources you need to advance and build a boat to sail away!</p><br><hr>
+  <h2>Movement</h2>
+  <p>Move your player with the WASD keys or the Arrow keys. Pressing the left-shift key will cause you to run. The mouse right button will rotate the camera around the player. The scroll-wheel can zoom in and out.</p><br><hr>
+  <h2>Gathering</h2>
+  <p>Most of the objects in the game can be gathered by clicking on them with the mouse left-button. You must be nearby the object that you are trying to gather or you will see the "Too Far" message. When you gather a resource, you will see the count in the upper left of the screen. Rope comes from the bright little bush.</p><br><hr>
+  <h2>Fighting</h2>
+  <p>Animals such as crabs, boar, and sharks are protective of thier territory. They also provide a good meal! You can attack the animals by clicking on them. When an animal takes damage you will see its health displayed above it. If you run from an animal it will stop chasing you when you are far enough. You can use weapons to fight more effectively.</p>
+  <ul>
+    <li>Unarmed - 16 damage with 5 range</li>
+    <li>Axe - 21 damage with 5 range</li>
+    <li>Spear - 45 damage with 7 range</li>
+    <li>Bow - 45 damage with 60 range</li>
+  </ul>
+  <br><hr>
+  <h2>Crafting</h2>
+  <p>At the bottom of the screen are 10 buttons that allow you to craft various items. When the button is green then you have the right resources to craft that item. If you want to see what resources you need you can click the button to see the required items displayed as a message. When placing an item you can move it around and turn your character to rotate the object. Left-click to finalize the placement.</p>
+  <ul>
+    <li>Lean-To - This basic shelter allows you to sleep at night and craft further items</li>
+    <li>Axe - Allows you to chop down trees for boards</li>
+    <li>Twig-Hut - Allows sleeping and crafting better items</li>
+    <li>Spear - Good for fighting animals</li>
+    <li>Cottage - Allows sleeping and crafting of all items</li>
+    <li>Bow - Allows attacking with extended range</li>
+    <li>Clothes - Changes the outfit of the player and protects from the cold</li>
+    <li>Campfire - Allows eating meat and provides warmth</li>
+    <li>Boat - Allows you to sail away and win the game</li>
+    <li>Bandage - Will immediatly consume a rope to increase health and stop bleeding</li>
+  </ul>
+  <br><hr>
+  <h2>Health</h2>
+  <p>Your health will decrease if you are attacked, bleeding, starving, or cold. When you are bleeding or too cold you will see an icon at the bottom-right of your screen. Bleeding can be stopped with a bandage, but will also stop on its own. During the night the tempature will drop, so hopefully you have made a shelter to sleep in. Coconuts can be found in palm trees and will restore some of your health and hunger. You can sleep in a shelter to pass through the night.</p>
+  <br><hr>
+  <h2>Hunger</h2>
+  <p>You will need to keep fed in order to stay healthy. Coconuts can hold you over until you make a campfire and gather some meat. In order to use a campfire just stand next to it and click it.</p>
+  <br><hr>
+  <h2>Problems?</h2>
+  <p>If the game freezes after you press play, your computer might be having a difficult time trying to render the scene. If this happens, select the "Low Graphics" option at the loading menu. If you have any other issues, you can contact the developer at: jacobtc23@gmail.com</p>
+  <br>
+  <input type="button" onclick="closeDiv('help')" value="Close"></input><br><br>
+</div>
+<div id="credits">
+<h1>Shipwrecked</h1>
+  <table>
+    <tr>
+      <td>Shubhechhya Shrestha</td><td>Project Manager</td>
+    </tr><tr>  
+      <td>Rania Hanna</td><td>Technical Writer</td>
+    </tr><tr>  
+      <td>Jacob Conrads</td><td>Software Engineer</td>
+    </tr><tr>  
+      <td>Zachary Montano</td><td>Test Engineer</td>
+    </tr>  
+  </table>
+</div>
+</body>
+</html>

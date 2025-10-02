@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Model Viewer</title>
+<style>
+body{margin: 0;padding: 0; overflow:hidden;}
+#selection{position:fixed; top:20px; left:20px; font-size:50px;}
+</style>
+</head>
+<body onload="init()">
+
+<script src="/js/three.min.js"></script>
+<script src="/js/OrbitControls.js"></script>
+<script>
+
+var width, height, scene, camera, renderer, floor;
+var loader = new THREE.JSONLoader();
+
+function init() {
+
+  width  = window.innerWidth;
+  height = window.innerHeight;
+  scene  = new THREE.Scene();
+  
+  camera = new THREE.PerspectiveCamera( 40, width / height, 1, 1000 );
+  camera.position.set( 0, 10, 10 );
+  scene.add(camera);
+
+  renderer = new THREE.WebGLRenderer();
+  renderer.setSize( width, height );
+  document.body.appendChild( renderer.domElement );
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+
+  light = new THREE.DirectionalLight( 0xffffff, 1.5 );
+  light.position.set( 0, 1, 1 ).normalize();
+  scene.add( light );
+
+  scene.add( new THREE.AmbientLight( 0xffffff ));
+ 
+  var canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  var ctx = canvas.getContext('2d');
+  ctx.fillStyle="#CCC";
+  ctx.fillRect(0,0,64,64); 
+  ctx.fillStyle="#000";
+  for (var i=0; i<64; i+=16) {
+    line(0,i,64,i);
+    line(i,0,i,64);
+  }
+   
+  function line(x1,y1,x2,y2) {
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.stroke();
+  }
+
+  var planeSimple = new THREE.PlaneGeometry( 10, 10 );
+  var material = new THREE.MeshBasicMaterial();
+  var floorTexture = new THREE.CanvasTexture(canvas);
+  floorTexture.repeat.set(100,100); 
+  floorTexture.wrapS = floorTexture.wrapT = THREE.ReapeatWrapping
+  material.map = floorTexture;
+  floor = new THREE.Mesh( planeSimple, material );
+  floor.position.y = 0;
+  floor.rotation.x = - Math.PI / 2;
+  floor.scale.set( 25, 25, 25 );
+  scene.add( floor );
+
+  loader.load( '/models/ship.json', function( geometry, materials ) {
+    mesh = new THREE.Mesh(geometry, materials[0] );
+    geometry.computeVertexNormals();
+    mesh.position.set(0,1,0);
+    scene.add( mesh );
+  } );
+
+  update(); 
+}
+
+function loadModel() {
+  scene.remove(scene.children[4]);
+  var e = document.getElementById("selection");
+  var model = e.options[e.selectedIndex].value;
+  loader.load( '/models/'+model+'.json', function( geometry, materials ) {
+    mesh = new THREE.Mesh(geometry, materials[0] );
+    if (model == "pine") {
+      var alphaMap = new THREE.TextureLoader().load('/textures/pineAlpha.png');
+      materials[0].alphaTest = 0.5;
+      materials[0].alphaMap = alphaMap;
+      mesh.scale.set(0.4,0.4,0.4);
+    }    
+    geometry.computeVertexNormals();
+    mesh.position.set(0,1,0);
+    scene.add( mesh );
+  } );
+}
+
+function update() {
+  renderer.render(scene, camera);
+  requestAnimationFrame(update);
+}
+  
+</script>
+<select onchange="loadModel()" id="selection">
+  <option value="ship">Ship</option>
+  <option value="pine"p>Pine Tree</option>
+  <option value="palm">Palm Tree</option>
+</select>
+</body>
+</html>
